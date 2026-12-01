@@ -119,8 +119,8 @@ class MarkdownTests(unittest.TestCase):
 class SiteTests(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
-        self.write("dev/_data/global.yml", "title: Site\n")
-        self.write("dev/_templates/layouts/page.liquid", "<title>{{ title | default: global.title }}</title>{{ content }}")
+        self.write("dev/data/global.yml", "title: Site\n")
+        self.write("dev/templates/layouts/page.liquid", "<title>{{ title | default: global.title }}</title>{{ content }}")
         self.write("dev/index.md", "---\nlayout: page\n---\n# Hi\n")
         self.write("dev/about.md", "---\nlayout: page\ntitle: About\ntags: nav\n---\nAbout {{ page.url }}\n")
         self.write("dev/skip.md", "---\npermalink: false\n---\nx\n")
@@ -188,6 +188,18 @@ class SiteTests(unittest.TestCase):
         site.Site(site.load_config(self.root), log=lambda *a: None, mode="production").build()
         self.assertTrue(all(exists("docs", h) for h in hidden))
 
+    def test_underscore_template_folders_still_work_in_production(self):
+        # Eleventy-style names: hideUnderscore must not hide the data / layouts folders
+        for old in ("dev/data", "dev/templates"):
+            os.rename(os.path.join(self.root, *old.split("/")),
+                      os.path.join(self.root, *old.replace("dev/", "dev/_").split("/")))
+        self.write("site.config.json", '{"passthrough": {"dev/static": "static"}, "data": "_data", '
+                                       '"includes": "_templates/includes", "layouts": "_templates/layouts"}')
+        logged = []
+        site.Site(site.load_config(self.root), log=logged.append, mode="production").build()
+        self.assertEqual(self.read("docs/index.html"), "<title>Site</title><h1>Hi</h1>\n")
+        self.assertFalse([line for line in logged if "hide" in line])
+
     def test_prune_removes_stale_files(self):
         s = site.Site(site.load_config(self.root), log=lambda *a: None)
         s.build()
@@ -203,8 +215,8 @@ class PaginationTests(unittest.TestCase):
         w = self.write
         w("site.config.json", '{"pagination": {"per_page": 2}, '
           '"autopages": {"tags": {"layout": "tag", "permalink": "/tag/:tag/", "exclude": ["post"]}}}')
-        w("dev/_templates/layouts/tag.liquid", "{{ title }}:{% for p in paginator.posts %}{{ p.title }},{% endfor %}")
-        w("dev/_data/items.json", '[{"slug": "a"}, {"slug": "b"}, {"slug": "c"}]')
+        w("dev/templates/layouts/tag.liquid", "{{ title }}:{% for p in paginator.posts %}{{ p.title }},{% endfor %}")
+        w("dev/data/items.json", '[{"slug": "a"}, {"slug": "b"}, {"slug": "c"}]')
         for i in range(1, 6):
             extra = "\n  - news" if i <= 3 else ""
             w("dev/posts/p%d.md" % i, "---\ntitle: P%d\ndate: 2024-01-0%d\ntags:\n  - post%s\n---\nOne.\n\nTwo.\n" % (i, i, extra))
@@ -277,7 +289,7 @@ class PermalinkAndDeployTests(unittest.TestCase):
     def setUp(self):
         self.root = tempfile.mkdtemp()
         self.write("site.config.json", '{"deploy": {"output": "docs", "pathPrefix": "/repo/"}}')
-        self.write("dev/_templates/layouts/page.liquid",
+        self.write("dev/templates/layouts/page.liquid",
                    '<link href="/css/a.css"><a href="{{ page.url }}">x</a><a href="https://e.com/">e</a>'
                    '<img srcset="/a.png 1x, /b.png 2x"><script>var u = "/raw";</script>{{ content }}')
         for src, front, _, _ in self.CASES:

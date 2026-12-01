@@ -29,9 +29,9 @@ from . import liquid, markdown, pagination, scripts, yamlish
 DEFAULT_CONFIG = {
     "input": "dev",
     "output": "public",
-    "includes": "_templates/includes",
-    "layouts": "_templates/layouts",
-    "data": "_data",
+    "includes": "templates/includes",
+    "layouts": "templates/layouts",
+    "data": "data",
     "templateFormats": ["liquid", "html", "md"],
     "passthrough": {},
     "ignore": [],
@@ -279,7 +279,7 @@ class Site:
             return True
         if self.hide_underscore and name.startswith("_") and any(os.path.normcase(p).startswith(norm + os.sep)
                                                                  for p in (self.includes, self.layouts, self.data_dir)):
-            return True  # e.g. "_templates": holds layouts / includes, never pages
+            return True  # e.g. a "_templates" folder: holds layouts / includes, never pages
         return self._hidden(name, path)
 
     def discover(self):
