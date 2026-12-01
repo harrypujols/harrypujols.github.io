@@ -124,13 +124,19 @@ def _html_block_kind(line, in_paragraph=False):
     return None
 
 
+def _backtick_run(text, i):
+    """The run of backticks starting at text[i] (e.g. "``")."""
+    rest = text[i:]
+    return rest[:len(rest) - len(rest.lstrip("`"))]
+
+
 def _starts_block(line):
     """True if `line` can interrupt a paragraph."""
     return bool(
         _ATX.match(line) or _HR.match(line) or _FENCE.match(line) or _QUOTE.match(line)
         or (_html_block_kind(line, True) is not None)
-        or (_BULLET.match(line) and _BULLET.match(line).group(4).strip())
-        or (_ORDERED.match(line) and _ORDERED.match(line).group(2) == "1" and _ORDERED.match(line).group(5).strip())
+        or ((bm := _BULLET.match(line)) is not None and bm.group(4).strip())
+        or ((om := _ORDERED.match(line)) is not None and om.group(2) == "1" and om.group(5).strip())
     )
 
 
@@ -326,8 +332,12 @@ def _parse_list(lines, i, doc, blocks):
     first = lines[i]
     bm, om = _BULLET.match(first), _ORDERED.match(first)
     ordered = om is not None
-    marker = om.group(3) if ordered else bm.group(2)
-    start = int(om.group(2)) if ordered else None
+    if om is not None:
+        marker, start = om.group(3), int(om.group(2))
+    elif bm is not None:
+        marker, start = bm.group(2), None
+    else:
+        raise ValueError("_parse_list called on a line that is not a list item")
     items = []
     loose = False
     blank_between = False
@@ -439,8 +449,7 @@ class _Inline:
                 i += 2
                 continue
             if c == "`":
-                m = re.match(r"(`+)", text[i:])
-                run = m.group(1)
+                run = _backtick_run(text, i)
                 close = text.find(run, i + len(run))
                 if close >= 0:
                     i = close + len(run)
@@ -472,8 +481,7 @@ class _Inline:
                     i += 2
                     continue
             if c == "`":
-                m = re.match(r"`+", text[i:])
-                run = m.group()
+                run = _backtick_run(text, i)
                 j = i + len(run)
                 close = None
                 while True:

@@ -110,7 +110,9 @@ class Spec:
         self.limit = raw.get("limit")
         self.alias = raw.get("alias")
         self.resolve = raw.get("resolve", "keys")
-        trail = raw.get("trail", d["trail"]) or {}
+        trail = raw.get("trail", d["trail"])
+        if not isinstance(trail, dict):
+            trail = {}
         self.trail_before = int(trail.get("before", raw.get("before", 2)))
         self.trail_after = int(trail.get("after", raw.get("after", 2)))
         self.add_all = bool(raw.get("addAllPagesToCollections", raw.get("add_all_pages_to_collections", False)))

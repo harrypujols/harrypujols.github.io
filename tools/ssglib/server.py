@@ -49,7 +49,7 @@ class _Broadcaster:
 
 
 class _Handler(http.server.SimpleHTTPRequestHandler):
-    broadcaster = None
+    broadcaster: _Broadcaster  # set by serve() before the server starts
     quiet = True
 
     def end_headers(self):
@@ -95,9 +95,9 @@ class _Handler(http.server.SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
 
-    def log_message(self, fmt, *args):
+    def log_message(self, format, *args):  # same parameter name as the base class
         if not self.quiet:
-            super().log_message(fmt, *args)
+            super().log_message(format, *args)
 
 
 class _Server(socketserver.ThreadingMixIn, http.server.HTTPServer):

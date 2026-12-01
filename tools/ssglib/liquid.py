@@ -16,9 +16,11 @@ import datetime
 import html
 import json
 import math
+import operator
 import os
 import re
 import urllib.parse
+from typing import Any, Callable, Dict
 
 __all__ = ["Environment", "LiquidError", "Lazy"]
 
@@ -126,8 +128,8 @@ def _tokenize(src):
         m = _TOKEN.match(src, pos)
         if not m or m.end() == pos:
             raise LiquidError("Cannot parse expression near %r in %r" % (src[pos:], src))
-        kind = m.lastgroup
-        tokens.append((kind, m.group(kind)))
+        kind = m.lastgroup  # every alternative in _TOKEN is a named group
+        tokens.append((kind, m.group(kind or 0)))
         pos = m.end()
         while pos < len(src) and src[pos].isspace():
             pos += 1
@@ -275,6 +277,8 @@ class _Expr:
 
 def _to_int(v):
     v = _unlazy(v)
+    if v is None:
+        return 0
     try:
         return int(float(v))
     except (TypeError, ValueError):
@@ -323,6 +327,10 @@ def _num(v):
     return None
 
 
+# Callable[..., Any]: values of any type are compared; a TypeError means "false"
+_ORDER: Dict[str, Callable[..., Any]] = {"<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge}
+
+
 def _compare(op, a, b):
     a, b = _unlazy(a), _unlazy(b)
     if op == "contains":
@@ -334,8 +342,11 @@ def _compare(op, a, b):
             return b in a
         return False
     if isinstance(b, _Empty) or isinstance(a, _Empty):
-        e, other = (b, a) if isinstance(b, _Empty) else (a, b)
-        eq = e.matches(other)
+        if isinstance(b, _Empty):
+            eq = b.matches(a)
+        else:
+            assert isinstance(a, _Empty)
+            eq = a.matches(b)
         return eq if op == "==" else (not eq if op in ("!=", "<>") else False)
     if op == "==":
         return a == b
@@ -346,14 +357,8 @@ def _compare(op, a, b):
             pass
         elif _num(a) is not None and _num(b) is not None and not (isinstance(a, str) or isinstance(b, str)):
             a, b = _num(a), _num(b)
-        if op == "<":
-            return a < b
-        if op == ">":
-            return a > b
-        if op == "<=":
-            return a <= b
-        if op == ">=":
-            return a >= b
+        if op in _ORDER:
+            return _ORDER[op](a, b)
     except TypeError:
         return False
     raise LiquidError("Unknown operator %r" % op)
@@ -788,7 +793,7 @@ class _Parser:
             _, t, m = self.parse(("when", "else", "endcase"))
             whens, else_block = [], None
             while t == "when":
-                values = [self.wrap(compile_expr, v) for v in re.split(r"\s*,\s*|\s+or\s+", m.strip())]
+                values = [self.wrap(compile_expr, v) for v in re.split(r"\s*,\s*|\s+or\s+", (m or "").strip())]
                 block, t, m2 = self.parse(("when", "else", "endcase"))
                 whens.append((values, block))
                 m = m2

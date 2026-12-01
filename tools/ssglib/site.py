@@ -137,7 +137,9 @@ class Page:
         self.in_collections = True
         self.late = False
         self.page_number = None
-        self.input_path = None
+        self.input_path: "str | None" = None
+        self.slug = ""
+        self.stem = ""
 
 
 class Item(dict):

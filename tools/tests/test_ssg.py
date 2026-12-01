@@ -10,8 +10,14 @@ from ssglib import liquid, markdown, scripts, site, yamlish
 
 
 class YamlTests(unittest.TestCase):
+    def load_mapping(self, text):
+        """yamlish.load, checked to be a mapping (the YAML here is all key: value)."""
+        data = yamlish.load(text)
+        assert isinstance(data, dict), data
+        return data
+
     def test_scalars_and_nesting(self):
-        data = yamlish.load(
+        data = self.load_mapping(
             "title: Hello  # comment\n"
             "count: 3\nratio: 1.5\nflag: true\nnone: ~\n"
             "date: 2024-03-05\n"
@@ -30,7 +36,7 @@ class YamlTests(unittest.TestCase):
         self.assertEqual(data["nested"], {"deep": {"key": "value"}})
 
     def test_lists(self):
-        data = yamlish.load(
+        data = self.load_mapping(
             "tags: [a, 'b', {c: 1}]\n"
             "nav:\n  - title: Home\n    url: /\n  - title: About\n    url: /about/\n"
             "flat:\n- x\n- y\n"
@@ -40,7 +46,7 @@ class YamlTests(unittest.TestCase):
         self.assertEqual(data["flat"], ["x", "y"])
 
     def test_block_scalars(self):
-        data = yamlish.load("lit: |\n  one\n  two\nfold: >-\n  hello\n  world\n")
+        data = self.load_mapping("lit: |\n  one\n  two\nfold: >-\n  hello\n  world\n")
         self.assertEqual(data["lit"], "one\ntwo\n")
         self.assertEqual(data["fold"], "hello world")
 

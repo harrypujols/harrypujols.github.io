@@ -28,8 +28,9 @@ from ssglib import site as sitelib  # noqa: E402
 def main(argv=None):
     # show progress immediately even when output is piped or logged (e.g. `make start | tee`)
     for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(line_buffering=True)
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(prog="ssg", description="Build and serve the site.")
     parser.add_argument("--config", help="path to the config file (default: site.config.json)")
     sub = parser.add_subparsers(dest="command")
