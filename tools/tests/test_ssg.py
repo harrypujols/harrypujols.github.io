@@ -163,6 +163,31 @@ class SiteTests(unittest.TestCase):
         s.build()
         self.assertEqual(self.read("public/post/index.html"), "<p>2020-03-04</p>\n")
 
+    def test_underscore_hidden_in_production_only(self):
+        self.write("dev/_draft.md", "---\ntags: nav\n---\ndraft\n")
+        self.write("dev/_wip/page.md", "wip\n")
+        self.write("dev/list.md", "{% for p in collections.nav %}{{ p.url }} {% endfor %}\n")
+        self.write("dev/static/_notes.txt", "n")
+        self.write("dev/static/_private/a.txt", "p")
+        hidden = ["_draft/index.html", "_wip/page/index.html", "static/_notes.txt", "static/_private/a.txt"]
+
+        def exists(out, rel):
+            return os.path.exists(os.path.join(self.root, out, *rel.split("/")))
+
+        site.Site(site.load_config(self.root), log=lambda *a: None).build()
+        self.assertTrue(all(exists("public", h) for h in hidden))
+        self.assertEqual(sorted(self.read("public/list/index.html")[3:-5].split()), ["/_draft/", "/about/"])
+
+        site.Site(site.load_config(self.root), log=lambda *a: None, mode="production").build()
+        self.assertFalse(any(exists("docs", h) for h in hidden))
+        self.assertTrue(exists("docs", "static/a.txt"))
+        # hidden pages are left out of collections too, so nothing links to them
+        self.assertEqual(self.read("docs/list/index.html"), "<p>/about/</p>\n")
+
+        self.write("site.config.json", '{"passthrough": {"dev/static": "static"}, "deploy": {"hideUnderscore": false}}')
+        site.Site(site.load_config(self.root), log=lambda *a: None, mode="production").build()
+        self.assertTrue(all(exists("docs", h) for h in hidden))
+
     def test_prune_removes_stale_files(self):
         s = site.Site(site.load_config(self.root), log=lambda *a: None)
         s.build()
@@ -390,6 +415,17 @@ class ScriptsTests(unittest.TestCase):
         with self.assertRaises(scripts.ScriptsError) as cm:
             scripts.sync(self.root, cfg)
         self.assertIn("markers", str(cm.exception))
+
+    def test_underscore_files_not_imported(self):
+        self.write("dev/js/components/_wip.js", "export default 1;\n")
+        self.write("dev/js/_lab/thing.js", "export default 1;\n")
+        _, _, _, unmatched, _ = scripts.sync(self.root, self.config)
+        self.assertEqual(unmatched, [])
+        self.assertNotIn("wip", self.entry())
+        self.assertNotIn("_lab", self.entry())
+        cfg = {"root": self.root, "deploy": {"hideUnderscore": False}}
+        _, added, _, _, _ = scripts.sync(self.root, cfg)
+        self.assertEqual(added, ["./components/_wip.js"])
 
     def test_auto_off_leaves_file_alone_on_build(self):
         self.write("dev/index.md", "# Hi\n")

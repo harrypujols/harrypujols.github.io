@@ -114,12 +114,14 @@ def _camel(stem):
     return name
 
 
-def _js_files(js_dir, entry):
+def _js_files(js_dir, entry, hide_underscore=False):
+    # with deploy.hideUnderscore, "_x.js" never reaches production, so it is never imported either
+    hidden = (".", "_") if hide_underscore else (".",)
     found = []
     for dirpath, dirnames, filenames in os.walk(js_dir):
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith(".") and d != "node_modules")
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith(hidden) and d != "node_modules")
         for name in sorted(filenames):
-            if not name.endswith((".js", ".mjs")) or name.startswith("."):
+            if not name.endswith((".js", ".mjs")) or name.startswith(hidden):
                 continue
             full = os.path.join(dirpath, name)
             if os.path.normcase(os.path.abspath(full)) == os.path.normcase(os.path.abspath(entry)):
@@ -146,7 +148,7 @@ def plan(root, config):
         if not _IDENT.match(str(name)):
             raise ScriptsError("scripts.groups: %r is not a valid JavaScript property name" % name)
 
-    files = _js_files(js_dir, entry)
+    files = _js_files(js_dir, entry, bool((config.get("deploy") or {}).get("hideUnderscore", True)))
     excluded = [_glob_to_regex(p.lstrip("./")) for p in s.get("exclude") or []]
     files = [f for f in files if not any(rx.match(f) for rx in excluded)]
 

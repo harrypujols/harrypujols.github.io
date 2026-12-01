@@ -253,6 +253,8 @@ class Site:
             for src, dest in config.get("passthrough", {}).items()
         ]
         self.ignore = [os.path.normpath(os.path.join(root, p)) for p in config.get("ignore", [])]
+        # "_draft.md", "_wip/": built in development, left out of production
+        self.hide_underscore = mode == "production" and bool(deploy.get("hideUnderscore", True))
         unsafe = {os.path.normcase(p) for p in (self.input, root, os.path.dirname(root), os.path.join(root, "tools"))}
         if os.path.normcase(self.output) in unsafe or os.path.normcase(self.input).startswith(os.path.normcase(self.output) + os.sep):
             raise BuildError("Refusing to build: output folder %r is not safe" % self.output)
@@ -260,22 +262,37 @@ class Site:
             raise BuildError("deploy.output must differ from output (both are %r)" % self.output)
 
     # -- discovery -----------------------------------------------------------
+    def _hidden(self, name, path):
+        """True for a production build of a file or folder named "_something"."""
+        if self.hide_underscore and name.startswith("_"):
+            self.log("  hide  %s" % _to_posix(os.path.relpath(path, self.config["root"])))
+            return True
+        return False
+
     def _skip_dir(self, path):
         norm = os.path.normcase(path)
         special = [self.includes, self.layouts, self.data_dir, self.dev_output, self.prod_output] + [s for s, _ in self.passthrough] + self.ignore
         if any(norm == os.path.normcase(p) for p in special):
             return True
         name = os.path.basename(path)
-        return name.startswith(".") or name == "node_modules"
+        if name.startswith(".") or name == "node_modules":
+            return True
+        if self.hide_underscore and name.startswith("_") and any(os.path.normcase(p).startswith(norm + os.sep)
+                                                                 for p in (self.includes, self.layouts, self.data_dir)):
+            return True  # e.g. "_templates": holds layouts / includes, never pages
+        return self._hidden(name, path)
 
     def discover(self):
         pages = []
         for dirpath, dirnames, filenames in os.walk(self.input):
             dirnames[:] = sorted(d for d in dirnames if not self._skip_dir(os.path.join(dirpath, d)))
             for name in sorted(filenames):
+                full = os.path.join(dirpath, name)
                 if name.startswith("."):
                     continue
-                full = os.path.join(dirpath, name)
+                ext = os.path.splitext(name)[1].lstrip(".").lower()
+                if ext in self.formats and self._hidden(name, full):
+                    continue
                 if any(os.path.normcase(full) == os.path.normcase(p) for p in self.ignore):
                     continue
                 ext = os.path.splitext(name)[1].lstrip(".").lower()
@@ -735,11 +752,12 @@ class Site:
             elif os.path.isdir(src):
                 pairs = []
                 for dirpath, dirnames, filenames in os.walk(src):
-                    dirnames[:] = [d for d in dirnames if not d.startswith(".")]
+                    dirnames[:] = [d for d in dirnames if not d.startswith(".")
+                                   and not self._hidden(d, os.path.join(dirpath, d))]
                     for name in filenames:
-                        if name.startswith("."):
-                            continue
                         full = os.path.join(dirpath, name)
+                        if name.startswith(".") or self._hidden(name, full):
+                            continue
                         rel = os.path.relpath(full, src)
                         pairs.append((full, os.path.join(self.output, *([p for p in dest.split("/") if p] + [rel]))))
             else:

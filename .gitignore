@@ -132,3 +132,7 @@ dist
 
 # Production directories
 public/
+
+# Python
+__pycache__/
+*.pyc
