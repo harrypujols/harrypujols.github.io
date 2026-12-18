@@ -1,0 +1,64 @@
+{
+  "input": "dev",
+  "output": "public",
+  "includes": "templates/includes",
+  "layouts": "templates/layouts",
+  "data": "data",
+  "templateFormats": [
+    "liquid",
+    "html",
+    "md"
+  ],
+  "passthrough": {
+    "dev/assets": "assets",
+    "dev/css": "css",
+    "dev/js": "js",
+    "dev/meta": "/"
+  },
+  "watch": [
+    "dev"
+  ],
+  "pagination": {
+    "collection": "all",
+    "per_page": 10,
+    "permalink": "/page/:num/",
+    "title": ":title - page :num",
+    "sort_field": "date",
+    "sort_reverse": true,
+    "trail": {
+      "before": 2,
+      "after": 2
+    }
+  },
+  "autopages": {},
+  "excerpt_separator": "<!--more-->",
+  "deploy": {
+    "output": "docs",
+    "pathPrefix": "/",
+    "nojekyll": true,
+    "keep": [
+      "CNAME"
+    ]
+  },
+  "scripts": {
+    "auto": true,
+    "entry": "dev/js/scripts.js",
+    "groups": {
+      "directives": [
+        "app/components.js",
+        "directives/**/*.js"
+      ],
+      "components": [
+        "components/**/*.js"
+      ],
+      "start": [
+        "app/**/*.js"
+      ]
+    },
+    "exclude": []
+  },
+  "server": {
+    "host": "localhost",
+    "port": 8080
+  }
+}
